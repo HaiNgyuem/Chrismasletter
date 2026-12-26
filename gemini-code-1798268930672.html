@@ -1,0 +1,287 @@
+<!DOCTYPE html>
+<html lang="vi">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>Bạn nhận được 1 lá thư</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+      background: linear-gradient(135deg, #fff6f8 0%, #ffeef2 100%);
+      color: #6b4c52;
+      min-height: 100vh;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      overflow-x: hidden;
+      position: relative;
+      padding: 20px;
+    }
+
+    /* Nền tuyết rơi nhẹ */
+    #snow {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100%;
+      height: 100%;
+      pointer-events: none;
+      z-index: 0;
+    }
+
+    /* Màn hình chờ với nút nhấn */
+    .intro-screen {
+      position: relative;
+      z-index: 1;
+      text-align: center;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      gap: 20px;
+      transition: opacity 0.4s ease, transform 0.4s ease;
+    }
+
+    .intro-screen.hidden {
+      opacity: 0;
+      transform: scale(0.95);
+      pointer-events: none;
+      display: none;
+    }
+
+    .envelope-icon {
+      font-size: 56px;
+      animation: float 2.8s ease-in-out infinite;
+      user-select: none;
+    }
+
+    @keyframes float {
+      0%, 100% { transform: translateY(0); }
+      50% { transform: translateY(-8px); }
+    }
+
+    .open-btn {
+      background-color: #d9899a;
+      color: #ffffff;
+      border: none;
+      padding: 16px 32px;
+      font-size: 18px;
+      font-weight: 500;
+      border-radius: 999px;
+      cursor: pointer;
+      box-shadow: 0 8px 24px rgba(217, 137, 154, 0.35);
+      transition: transform 0.2s ease, background-color 0.2s ease, box-shadow 0.2s ease;
+    }
+
+    .open-btn:hover {
+      background-color: #c97386;
+      transform: translateY(-2px);
+      box-shadow: 0 10px 28px rgba(201, 115, 134, 0.42);
+    }
+
+    .open-btn:active {
+      transform: translateY(0);
+    }
+
+    /* Khu vực hiển thị bức thư */
+    .letter-screen {
+      position: relative;
+      z-index: 1;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      gap: 14px;
+      max-width: 720px;
+      width: 100%;
+      opacity: 0;
+      transform: translateY(16px);
+      transition: opacity 0.6s ease, transform 0.6s ease;
+    }
+
+    .letter-screen.visible {
+      display: flex;
+      opacity: 1;
+      transform: translateY(0);
+    }
+
+    .letter-card {
+      background: #fffdfb;
+      padding: 12px;
+      border-radius: 16px;
+      border: 1px solid #f4d8df;
+      box-shadow: 0 14px 36px rgba(186, 126, 139, 0.16);
+      width: 100%;
+      display: flex;
+      justify-content: center;
+    }
+
+    .letter-card img {
+      max-width: 100%;
+      height: auto;
+      border-radius: 10px;
+      display: block;
+      cursor: zoom-in;
+    }
+
+    .hint {
+      font-size: 13px;
+      color: #a37b84;
+      user-select: none;
+    }
+
+    /* Lightbox phóng to ảnh */
+    .lightbox {
+      position: fixed;
+      inset: 0;
+      background: rgba(58, 38, 42, 0.85);
+      display: none;
+      align-items: center;
+      justify-content: center;
+      padding: 20px;
+      z-index: 10;
+      cursor: zoom-out;
+    }
+
+    .lightbox.active {
+      display: flex;
+    }
+
+    .lightbox img {
+      max-width: 95vw;
+      max-height: 92vh;
+      border-radius: 10px;
+      box-shadow: 0 12px 40px rgba(0, 0, 0, 0.35);
+    }
+
+    .close-btn {
+      position: fixed;
+      top: 18px;
+      right: 22px;
+      background: rgba(255, 255, 255, 0.9);
+      color: #6b4c52;
+      border: none;
+      width: 36px;
+      height: 36px;
+      border-radius: 50%;
+      font-size: 20px;
+      cursor: pointer;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+    }
+  </style>
+</head>
+<body>
+  <canvas id="snow"></canvas>
+
+  <!-- Giao diện ban đầu -->
+  <div class="intro-screen" id="introScreen">
+    <div class="envelope-icon">💌</div>
+    <button class="open-btn" id="openBtn">Bạn nhận được 1 lá thư</button>
+  </div>
+
+  <!-- Giao diện sau khi ấn mở thư -->
+  <div class="letter-screen" id="letterScreen">
+    <div class="letter-card">
+      <img src="lensbooth-letter.png" alt="Lá thư gửi bạn" id="letterImg" />
+    </div>
+    <div class="hint">Chạm vào thư để phóng to</div>
+  </div>
+
+  <!-- Phóng to ảnh -->
+  <div class="lightbox" id="lightbox">
+    <button class="close-btn" id="closeBtn" aria-label="Đóng">×</button>
+    <img src="lensbooth-letter.png" alt="Lá thư phóng to" />
+  </div>
+
+  <script>
+    const openBtn = document.getElementById("openBtn");
+    const introScreen = document.getElementById("introScreen");
+    const letterScreen = document.getElementById("letterScreen");
+    const letterImg = document.getElementById("letterImg");
+    const lightbox = document.getElementById("lightbox");
+    const closeBtn = document.getElementById("closeBtn");
+
+    openBtn.addEventListener("click", () => {
+      introScreen.classList.add("hidden");
+      letterScreen.style.display = "flex";
+      requestAnimationFrame(() => {
+        letterScreen.classList.add("visible");
+      });
+    });
+
+    letterImg.addEventListener("click", () => {
+      lightbox.classList.add("active");
+    });
+
+    lightbox.addEventListener("click", (e) => {
+      if (e.target === lightbox || e.target === closeBtn) {
+        lightbox.classList.remove("active");
+      }
+    });
+
+    document.addEventListener("keydown", (e) => {
+      if (e.key === "Escape") {
+        lightbox.classList.remove("active");
+      }
+    });
+
+    // Hiệu ứng tuyết rơi nhẹ
+    const canvas = document.getElementById("snow");
+    const ctx = canvas.getContext("2d");
+    let width, height, flakes;
+
+    function resize() {
+      width = canvas.width = window.innerWidth;
+      height = canvas.height = window.innerHeight;
+    }
+
+    function initFlakes() {
+      flakes = Array.from({ length: 35 }, () => ({
+        x: Math.random() * width,
+        y: Math.random() * height,
+        r: Math.random() * 2.5 + 1,
+        s: Math.random() * 0.6 + 0.3,
+        d: Math.random() * 0.5 - 0.25
+      }));
+    }
+
+    function drawSnow() {
+      ctx.clearRect(0, 0, width, height);
+      ctx.fillStyle = "rgba(255, 255, 255, 0.75)";
+      ctx.beginPath();
+      for (const f of flakes) {
+        ctx.moveTo(f.x, f.y);
+        ctx.arc(f.x, f.y, f.r, 0, Math.PI * 2);
+      }
+      ctx.fill();
+
+      for (const f of flakes) {
+        f.y += f.s;
+        f.x += f.d;
+        if (f.y > height) {
+          f.y = -5;
+          f.x = Math.random() * width;
+        }
+        if (f.x > width) f.x = 0;
+        if (f.x < 0) f.x = width;
+      }
+      requestAnimationFrame(drawSnow);
+    }
+
+    window.addEventListener("resize", () => {
+      resize();
+      initFlakes();
+    });
+
+    resize();
+    initFlakes();
+    drawSnow();
+  </script>
+</body>
+</html>
